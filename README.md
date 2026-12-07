@@ -4,7 +4,7 @@ TypeArena is a standalone, dark themed typing game. Practice alone or race frien
 
 ## Play
 
-Open the hosted game at [typearena.onrender.com](https://typearena.onrender.com) (pending service publication). Choose **Race**, **Solo**, or **Leaderboard**. Race prompts can be ten words or a sentence. The host shares a five-character lobby code, and up to eight players race the same prompt. The input cursor sits directly over the words and mistakes appear in red.
+Choose **Race**, **Solo**, or **Leaderboard**. Race prompts can be ten words or a sentence. The host shares a five-character lobby code, and up to eight players race the same prompt. The input cursor sits directly over the words and mistakes appear in red. The hosted game link will be added here after deployment.
 
 Solo personal bests are kept in the browser. Live rooms and the server leaderboard are held in memory and reset when the service restarts.
 

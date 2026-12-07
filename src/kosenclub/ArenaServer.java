@@ -21,7 +21,8 @@ public final class ArenaServer {
             "/typing", Files.readAllBytes(web.resolve("index.html")),
             "/typing.css", Files.readAllBytes(web.resolve("typing.css")),
             "/arena.js", Files.readAllBytes(web.resolve("arena.js")),
-            "/favicon.svg", Files.readAllBytes(web.resolve("favicon.svg")));
+            "/favicon.svg", Files.readAllBytes(web.resolve("favicon.svg")),
+            "/gorillatype.svg", Files.readAllBytes(web.resolve("gorillatype.svg")));
     }
     public static void main(String[] args) throws IOException {
         int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "10000"));

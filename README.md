@@ -1,10 +1,10 @@
-# TypeArena
+# GorillaType
 
-TypeArena is a standalone, dark themed typing game. Practice alone or race friends in shared lobbies.
+GorillaType is a standalone, dark themed typing game with its own gorilla logo. Practice alone or race friends in shared lobbies.
 
 ## Play
 
-Play TypeArena at [typearena-8x5y.onrender.com](https://typearena-8x5y.onrender.com). Choose **Race**, **Solo**, or **Leaderboard**. Race prompts can be ten words or a sentence. The host shares a five-character lobby code, and up to eight players race the same prompt. The input cursor sits directly over the words and mistakes appear in red.
+Choose **Race**, **Solo**, or **Leaderboard**. Race prompts can be ten words or a sentence. The host shares a five-character lobby code, and up to eight players race the same prompt. The input cursor sits directly over the words and mistakes appear in red. The hosted game link will be added here after the shorter GorillaType address is ready.
 
 Solo personal bests are kept in the browser. Live rooms and the server leaderboard are held in memory and reset when the service restarts.
 

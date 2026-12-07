@@ -505,3 +505,5 @@ form[aria-busy=true] button[type=submit]::after, form[aria-busy=true] button:not
   .gauge-track { stroke: GrayText; }
   .gauge-value { stroke: LinkText; }
 }
+
+.typing-brand img { width:2.35rem; height:2.35rem; object-fit:contain; }

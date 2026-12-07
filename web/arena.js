@@ -1,12 +1,14 @@
 (() => {
   const $ = id => document.getElementById(id);
-  let game=null, poller=null, lastCorrect=-1, raceStarted=0, soloStarted=0, raceDone=false, soloDone=false, soloMode="words10", soloSamples=[], sampleTime=0, sampleChars=0, sampleCorrect=0;
+  let game=null, poller=null, lastCorrect=-1,lastRaceWpm=-1,lastRaceAcc=-1,lastSoloWpm=-1,lastSoloAcc=-1, raceStarted=0, soloStarted=0, raceDone=false, soloDone=false, soloMode="words10", soloSamples=[], sampleTime=0, sampleChars=0, sampleCorrect=0;
   async function request(url, data) {
     const options=data?{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(data)}:{cache:"no-store"};
     const response=await fetch(url,options); const result=await response.json();
     if(!response.ok||result.error)throw new Error(result.error||"The request failed. Please try again.");return result;
   }
-  function status(id,message){$(id).textContent=message;}
+  function status(id,message){$(id).textContent=message;}  function pulse(id){const node=$(id);node.classList.remove("metric-pop");void node.offsetWidth;node.classList.add("metric-pop");}
+  function markTypingError(input,wrong){const stage=input.closest(".type-stage");if(!stage)return;stage.classList.toggle("has-error",wrong);if(wrong){stage.classList.remove("mistake-pulse");void stage.offsetWidth;stage.classList.add("mistake-pulse");}}
+  if(matchMedia("(pointer:fine)").matches){document.addEventListener("pointermove",event=>{document.documentElement.style.setProperty("--pointer-x",`${event.clientX}px`);document.documentElement.style.setProperty("--pointer-y",`${event.clientY}px`);const emblem=document.querySelector(".hero-emblem");if(emblem&&!emblem.matches(":hover"))return;const r=emblem?.getBoundingClientRect();if(r){emblem.style.setProperty("--tilt-x",`${((event.clientX-r.left-r.width/2)/r.width*9).toFixed(1)}deg`);emblem.style.setProperty("--tilt-y",`${(-((event.clientY-r.top-r.height/2)/r.height*9)).toFixed(1)}deg`);}});document.querySelector(".hero-emblem")?.addEventListener("pointerleave",e=>{e.currentTarget.style.setProperty("--tilt-x","0deg");e.currentTarget.style.setProperty("--tilt-y","0deg");});}
   function modeLabel(mode){return mode==="sentence"?"Sentence":"10 words";}
   function showPrompt(id,text,input){
     const node=$(id); node.replaceChildren();
@@ -27,7 +29,7 @@
     if($("solo-results").open)$("solo-results").close();
     const input=$("solo-input");if(!input||$("solo-game").hidden)return;
     const prompt=[...$("solo-prompt").children].map(c=>c.textContent).join("");
-    input.disabled=false;input.value="";soloStarted=0;soloDone=false;soloSamples=[];sampleTime=0;sampleChars=0;sampleCorrect=0;
+    input.disabled=false;input.value="";soloStarted=0;soloDone=false;lastSoloWpm=-1;lastSoloAcc=-1;$("solo-progress").style.width="0%";$("solo-progress").parentElement.setAttribute("aria-valuenow","0");lastSoloWpm=-1;lastSoloAcc=-1;$("solo-progress").style.width="0%";$("solo-progress").parentElement.setAttribute("aria-valuenow","0");soloSamples=[];sampleTime=0;sampleChars=0;sampleCorrect=0;
     paint("solo-prompt",prompt,"");$("solo-timer").textContent="0.0s";$("solo-wpm").textContent="0 WPM";$("solo-accuracy").textContent="100%";status("solo-result","");input.focus();
   }
   function drawSoloChart(duration){
@@ -50,7 +52,7 @@
   }
   async function loadBoard(){
     try{const mode=$("board-mode").value;const data=await request(`/api/leaderboard?mode=${mode}`);const list=$("global-board");list.replaceChildren();
-      data.scores.forEach((score,i)=>{const row=document.createElement("li");const rank=document.createElement("span");rank.textContent=String(i+1).padStart(2,"0");const name=document.createElement("strong");name.textContent=score.name;const type=document.createElement("span");type.textContent=modeLabel(score.mode);const wpm=document.createElement("b");wpm.textContent=`${score.wpm} WPM`;row.append(rank,name,type,wpm);list.append(row);});
+      data.scores.forEach((score,i)=>{const row=document.createElement("li");const rank=document.createElement("span");rank.textContent=String(i+1).padStart(2,"0");const name=document.createElement("strong");name.textContent=score.name;const type=document.createElement("span");type.textContent=modeLabel(score.mode);const wpm=document.createElement("b");wpm.textContent=`${score.wpm} WPM`;row.append(rank,name,type,wpm);row.style.setProperty("--row-delay",`${Math.min(i*45,360)}ms`);list.append(row);});
       $("board-empty").hidden=data.scores.length>0;
     }catch(error){status("board-empty",error.message);}
   }
@@ -63,7 +65,7 @@
       $("race").hidden=false;$("start-race").hidden=true;if(!raceStarted){raceStarted=performance.now();showPrompt("prompt",data.prompt,$("race-input"));$("race-input").focus();}
       const input=$("race-input"),value=input.value.slice(0,data.prompt.length),progress=paint("prompt",data.prompt,value),wpm=score(progress.correct,raceStarted);
       $("clock").textContent=`${Math.floor(data.elapsed/60)}:${String(data.elapsed%60).padStart(2,"0")}`;$("live-wpm").textContent=`${wpm} WPM`;$("accuracy").textContent=`${progress.accuracy}%`;
-      if(progress.correct!==lastCorrect){lastCorrect=progress.correct;request("/api/progress",{code:game.code,player:game.player,correct:progress.correct}).catch(()=>{});}
+      const rp=Math.round(value.length/Math.max(1,data.prompt.length)*100),rbar=$("race-progress");rbar.style.width=`${rp}%`;rbar.parentElement.setAttribute("aria-valuenow",String(rp));if(wpm!==lastRaceWpm){lastRaceWpm=wpm;pulse("live-wpm");}if(progress.accuracy!==lastRaceAcc){lastRaceAcc=progress.accuracy;pulse("accuracy");}markTypingError(input,[...value].some((c,i)=>c!==data.prompt[i]));if(progress.correct!==lastCorrect){lastCorrect=progress.correct;request("/api/progress",{code:game.code,player:game.player,correct:progress.correct}).catch(()=>{});}
       drawRacers(data.players,true);
       if(!raceDone&&value.length===data.prompt.length&&progress.correct===data.prompt.length){raceDone=true;input.disabled=true;status("race-status",`Finished at ${wpm} WPM. Your score is on the leaderboard.`);loadBoard();}
     }catch(error){status("lobby-note",error.message);clearInterval(poller);}}
@@ -72,10 +74,10 @@
   $("race-input").addEventListener("input",()=>{if(game)refresh();});
   $("copy-code").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(game.code);$("copy-code").textContent="Copied";}catch{$("copy-code").textContent=game.code;}});
   $("room-code").addEventListener("input",e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g,"");});
-  $("solo-start").addEventListener("click",async()=>{try{soloMode=$("solo-mode").value;const data=await request(`/api/solo?mode=${soloMode}`);$("solo-game").hidden=false;showPrompt("solo-prompt",data.prompt,$("solo-input"));soloStarted=0;soloDone=false;soloSamples=[];sampleTime=0;sampleChars=0;sampleCorrect=0;status("solo-result","");$("solo-input").focus();const key=`kosen-typing-best-${soloMode}`;$("solo-best").textContent=`Best: ${localStorage.getItem(key)||0} WPM`; }catch(e){status("solo-result",e.message);}});
+  $("solo-start").addEventListener("click",async()=>{try{soloMode=$("solo-mode").value;const data=await request(`/api/solo?mode=${soloMode}`);$("solo-game").hidden=false;showPrompt("solo-prompt",data.prompt,$("solo-input"));soloStarted=0;soloDone=false;lastSoloWpm=-1;lastSoloAcc=-1;$("solo-progress").style.width="0%";$("solo-progress").parentElement.setAttribute("aria-valuenow","0");soloSamples=[];sampleTime=0;sampleChars=0;sampleCorrect=0;status("solo-result","");$("solo-input").focus();const key=`kosen-typing-best-${soloMode}`;$("solo-best").textContent=`Best: ${localStorage.getItem(key)||0} WPM`; }catch(e){status("solo-result",e.message);}});
   $("solo-input").addEventListener("input",()=>{
     if(soloDone)return;const input=$("solo-input"),prompt=[...$("solo-prompt").children].map(c=>c.textContent).join("");
-    if(input.value.length&&!soloStarted)soloStarted=performance.now();const typed=input.value.slice(0,prompt.length),progress=paint("solo-prompt",prompt,typed),wpm=score(progress.correct,soloStarted);
+    if(input.value.length&&!soloStarted)soloStarted=performance.now();const typed=input.value.slice(0,prompt.length),progress=paint("solo-prompt",prompt,typed),wpm=score(progress.correct,soloStarted),sp=Math.round(typed.length/Math.max(1,prompt.length)*100),sbar=$("solo-progress");sbar.style.width=`${sp}%`;sbar.parentElement.setAttribute("aria-valuenow",String(sp));if(wpm!==lastSoloWpm){lastSoloWpm=wpm;pulse("solo-wpm");}if(progress.accuracy!==lastSoloAcc){lastSoloAcc=progress.accuracy;pulse("solo-accuracy");}markTypingError(input,[...typed].some((c,i)=>c!==prompt[i]));
     $("solo-wpm").textContent=`${wpm} WPM`;$("solo-accuracy").textContent=`${progress.accuracy}%`;
     $("solo-timer").textContent=soloStarted?`${((performance.now()-soloStarted)/1000).toFixed(1)}s`:"0.0s";
     if(soloStarted){const now=performance.now()-soloStarted;if(now-sampleTime>=100||typed.length===prompt.length){const elapsed=Math.max(100,now-sampleTime),chars=typed.length,deltaChars=Math.max(0,chars-sampleChars),deltaCorrect=Math.max(0,progress.correct-sampleCorrect);soloSamples.push({time:now,net:deltaCorrect*12000/elapsed,raw:deltaChars*12000/elapsed});sampleTime=now;sampleChars=chars;sampleCorrect=progress.correct;}}

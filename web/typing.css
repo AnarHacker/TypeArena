@@ -507,3 +507,20 @@ form[aria-busy=true] button[type=submit]::after, form[aria-busy=true] button:not
 }
 
 .typing-brand img { width:2.35rem; height:2.35rem; object-fit:contain; }
+.typing-top .calc-open { gap:.55rem; padding:.55rem .8rem; color:#999; background:#191919; border:1px solid #333; border-radius:.45rem; font-size:.8rem; }
+.typing-top .calc-open:hover { color:#e2b714; border-color:#6e5b12; background:#202020; }
+.typing-top kbd,.calc-hint kbd { padding:.15rem .4rem; color:#e2b714; background:#242424; border:1px solid #393939; border-radius:.25rem; font:600 .72rem ui-monospace,monospace; }
+.calc-dialog { width:min(92vw,24rem); padding:1.3rem; color:#ddd; background:#181818; border:1px solid #3a3a3a; border-radius:.9rem; box-shadow:0 1.5rem 5rem #000b; }
+.calc-dialog::backdrop { background:#000b; backdrop-filter:blur(4px); }
+.calc-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:1rem; }
+.calc-head .typing-kicker { margin:0 0 .25rem; }
+.calc-head h2 { margin:0; font-size:1.45rem; }
+.calc-dialog .calc-close { width:2.2rem; height:2.2rem; padding:0; color:#aaa; background:#292929; border:1px solid #3a3a3a; font-size:1.35rem; }
+.calc-display { display:flex; align-items:center; justify-content:flex-end; min-height:4rem; margin-bottom:.8rem; padding:.7rem; overflow:hidden; color:#e2b714; background:#101010; border:1px solid #303030; border-radius:.45rem; font:500 1.75rem ui-monospace,monospace; }
+.calc-keys { display:grid; grid-template-columns:repeat(4,1fr); gap:.45rem; }
+.calc-keys button { min-height:2.8rem; padding:.5rem; color:#ddd; background:#292929; border:1px solid #3a3a3a; border-radius:.4rem; font-size:1rem; }
+.calc-keys button:hover { background:#383838; }
+.calc-keys button[data-calc="operator"],.calc-keys .calc-equals { color:#161616; background:#e2b714; border-color:#e2b714; }
+.calc-keys button[data-calc="operator"]:hover,.calc-keys .calc-equals:hover { background:#f4ce36; }
+.calc-keys .calc-zero { grid-column:span 2; }
+.calc-hint { margin:.8rem 0 0; color:#666; font-size:.8rem; }

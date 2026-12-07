@@ -21,6 +21,7 @@ public final class ArenaServer {
             "/typing", Files.readAllBytes(web.resolve("index.html")),
             "/typing.css", Files.readAllBytes(web.resolve("typing.css")),
             "/arena.js", Files.readAllBytes(web.resolve("arena.js")),
+            "/calculator.js", Files.readAllBytes(web.resolve("calculator.js")),
             "/favicon.svg", Files.readAllBytes(web.resolve("favicon.svg")),
             "/gorillatype.svg", Files.readAllBytes(web.resolve("gorillatype.svg")));
     }

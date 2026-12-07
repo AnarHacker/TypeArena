@@ -1,6 +1,6 @@
 (() => {
   const $ = id => document.getElementById(id);
-  let game=null, poller=null, lastCorrect=-1, raceStarted=0, soloStarted=0, raceDone=false, soloDone=false, soloMode="words10";
+  let game=null, poller=null, lastCorrect=-1, raceStarted=0, soloStarted=0, raceDone=false, soloDone=false, soloMode="words10", soloSamples=[], sampleTime=0, sampleChars=0, sampleCorrect=0;
   async function request(url, data) {
     const options=data?{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(data)}:{cache:"no-store"};
     const response=await fetch(url,options); const result=await response.json();
@@ -23,6 +23,31 @@
     return {correct,accuracy:value.length?Math.round(correct/value.length*100):100};
   }
   function score(correct,started){return started?Math.round(correct/5/((performance.now()-started)/60000)):0;}
+  function restartSolo(){
+    if($("solo-results").open)$("solo-results").close();
+    const input=$("solo-input");if(!input||$("solo-game").hidden)return;
+    const prompt=[...$("solo-prompt").children].map(c=>c.textContent).join("");
+    input.disabled=false;input.value="";soloStarted=0;soloDone=false;soloSamples=[];sampleTime=0;sampleChars=0;sampleCorrect=0;
+    paint("solo-prompt",prompt,"");$("solo-timer").textContent="0.0s";$("solo-wpm").textContent="0 WPM";$("solo-accuracy").textContent="100%";status("solo-result","");input.focus();
+  }
+  function drawSoloChart(duration){
+    const svg=$("solo-chart"),ns="http://www.w3.org/2000/svg",W=760,H=260,left=48,right=18,top=14,bottom=32;
+    svg.replaceChildren();const maxTime=Math.max(1000,duration),maxSpeed=Math.max(40,Math.ceil(Math.max(0,...soloSamples.map(s=>s.raw))/20)*20);
+    const add=(tag,attrs,text)=>{const el=document.createElementNS(ns,tag);for(const [key,value] of Object.entries(attrs))el.setAttribute(key,String(value));if(text)el.textContent=text;svg.append(el);return el;};
+    for(let i=0;i<=4;i++){const y=top+(H-top-bottom)*i/4;add("line",{x1:left,y1:y,x2:W-right,y2:y,class:"chart-grid"});add("text",{x:4,y:y+4,class:"chart-label"},String(Math.round(maxSpeed*(4-i)/4)));}
+    const points=soloSamples.length?soloSamples:[{time:0,net:0,raw:0},{time:duration,net:0,raw:0}];
+    for(const [key,className] of [["raw","chart-raw"],["net","chart-net"]]){const d=points.map((p,i)=>`${i?"L":"M"}${left+(W-left-right)*Math.min(1,p.time/maxTime)} ${top+(H-top-bottom)*(1-Math.min(1,p[key]/maxSpeed))}`).join(" ");add("path",{d,class:className});}
+    add("text",{x:left,y:H-6,class:"chart-label"},"0s");add("text",{x:W-right-25,y:H-6,class:"chart-label"},`${(duration/1000).toFixed(1)}s`);
+  }
+  function finishSolo(prompt,typed,progress,wpm){
+    soloDone=true;$("solo-input").disabled=true;const elapsed=Math.max(1,performance.now()-soloStarted),raw=Math.round(typed.length/5/(elapsed/60000));
+    const rates=soloSamples.map(s=>s.net),mean=rates.reduce((sum,n)=>sum+n,0)/Math.max(1,rates.length),variance=rates.reduce((sum,n)=>sum+(n-mean)**2,0)/Math.max(1,rates.length),consistency=mean?Math.max(0,Math.round(100-Math.sqrt(variance)/mean*100)):100;
+    const key=`kosen-typing-best-${soloMode}`,best=Math.max(Number(localStorage.getItem(key)||0),wpm);localStorage.setItem(key,String(best));$("solo-best").textContent=`Best: ${best} WPM`;
+    $("result-prompt").textContent=modeLabel(soloMode);$("result-wpm").textContent=String(wpm);$("result-raw").textContent=String(raw);$("result-accuracy").textContent=`${progress.accuracy}%`;$("result-consistency").textContent=`${consistency}%`;
+    $("result-chars").textContent=`${progress.correct} correct characters · ${typed.length-progress.correct} incorrect · ${typed.length} typed`;
+    drawSoloChart(elapsed);$("solo-results").showModal();$("results-close").focus();status("solo-result",`Nice run — ${wpm} WPM at ${progress.accuracy}% accuracy.`);
+    request("/api/score",{name:$("nickname").value||"Solo player",mode:soloMode,wpm:Math.max(1,Math.min(300,wpm))}).then(loadBoard).catch(()=>{});
+  }
   async function loadBoard(){
     try{const mode=$("board-mode").value;const data=await request(`/api/leaderboard?mode=${mode}`);const list=$("global-board");list.replaceChildren();
       data.scores.forEach((score,i)=>{const row=document.createElement("li");const rank=document.createElement("span");rank.textContent=String(i+1).padStart(2,"0");const name=document.createElement("strong");name.textContent=score.name;const type=document.createElement("span");type.textContent=modeLabel(score.mode);const wpm=document.createElement("b");wpm.textContent=`${score.wpm} WPM`;row.append(rank,name,type,wpm);list.append(row);});
@@ -47,7 +72,22 @@
   $("race-input").addEventListener("input",()=>{if(game)refresh();});
   $("copy-code").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(game.code);$("copy-code").textContent="Copied";}catch{$("copy-code").textContent=game.code;}});
   $("room-code").addEventListener("input",e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g,"");});
-  $("solo-start").addEventListener("click",async()=>{try{soloMode=$("solo-mode").value;const data=await request(`/api/solo?mode=${soloMode}`);$("solo-game").hidden=false;$("solo-input").disabled=false;showPrompt("solo-prompt",data.prompt,$("solo-input"));soloStarted=0;soloDone=false;status("solo-result","");$("solo-input").focus();const key=`kosen-typing-best-${soloMode}`;$("solo-best").textContent=`Best: ${localStorage.getItem(key)||0} WPM`; }catch(e){status("solo-result",e.message);}});
-  $("solo-input").addEventListener("input",()=>{if(soloDone)return;const input=$("solo-input"),prompt=[...$("solo-prompt").children].map(c=>c.textContent).join("");if(input.value.length&&!soloStarted)soloStarted=performance.now();const typed=input.value.slice(0,prompt.length),progress=paint("solo-prompt",prompt,typed),wpm=score(progress.correct,soloStarted);$("solo-wpm").textContent=`${wpm} WPM`;$("solo-accuracy").textContent=`${progress.accuracy}%`;$("solo-timer").textContent=soloStarted?`${((performance.now()-soloStarted)/1000).toFixed(1)}s`:"0.0s";if(typed.length===prompt.length&&progress.correct===prompt.length){soloDone=true;input.disabled=true;const key=`kosen-typing-best-${soloMode}`,best=Math.max(Number(localStorage.getItem(key)||0),wpm);localStorage.setItem(key,String(best));$("solo-best").textContent=`Best: ${best} WPM`;status("solo-result",`Nice run — ${wpm} WPM at ${progress.accuracy}% accuracy.`);request("/api/score",{name:$("nickname").value||"Solo player",mode:soloMode,wpm:Math.max(1,Math.min(300,wpm))}).then(loadBoard).catch(()=>{});}});
-  $("board-mode").addEventListener("change",loadBoard);
+  $("solo-start").addEventListener("click",async()=>{try{soloMode=$("solo-mode").value;const data=await request(`/api/solo?mode=${soloMode}`);$("solo-game").hidden=false;showPrompt("solo-prompt",data.prompt,$("solo-input"));soloStarted=0;soloDone=false;soloSamples=[];sampleTime=0;sampleChars=0;sampleCorrect=0;status("solo-result","");$("solo-input").focus();const key=`kosen-typing-best-${soloMode}`;$("solo-best").textContent=`Best: ${localStorage.getItem(key)||0} WPM`; }catch(e){status("solo-result",e.message);}});
+  $("solo-input").addEventListener("input",()=>{
+    if(soloDone)return;const input=$("solo-input"),prompt=[...$("solo-prompt").children].map(c=>c.textContent).join("");
+    if(input.value.length&&!soloStarted)soloStarted=performance.now();const typed=input.value.slice(0,prompt.length),progress=paint("solo-prompt",prompt,typed),wpm=score(progress.correct,soloStarted);
+    $("solo-wpm").textContent=`${wpm} WPM`;$("solo-accuracy").textContent=`${progress.accuracy}%`;
+    $("solo-timer").textContent=soloStarted?`${((performance.now()-soloStarted)/1000).toFixed(1)}s`:"0.0s";
+    if(soloStarted){const now=performance.now()-soloStarted;if(now-sampleTime>=100||typed.length===prompt.length){const elapsed=Math.max(100,now-sampleTime),chars=typed.length,deltaChars=Math.max(0,chars-sampleChars),deltaCorrect=Math.max(0,progress.correct-sampleCorrect);soloSamples.push({time:now,net:deltaCorrect*12000/elapsed,raw:deltaChars*12000/elapsed});sampleTime=now;sampleChars=chars;sampleCorrect=progress.correct;}}
+    if(typed.length===prompt.length&&progress.correct===prompt.length)finishSolo(prompt,typed,progress,wpm);
+  });
+  $("solo-restart").addEventListener("click",restartSolo);
+  $("result-restart").addEventListener("click",restartSolo);
+  $("results-close").addEventListener("click",()=>$("solo-results").close());
+  $("solo-results").addEventListener("close",()=>$("solo-restart").focus());
+  document.addEventListener("keydown",event=>{
+    if(event.key!=="Tab"||$("calculator").open||$("solo-view").hidden||$("solo-game").hidden)return;
+    const results=$("solo-results").open,target=event.target;
+    if(results||target.id==="solo-input"||target.id==="solo-restart"){event.preventDefault();restartSolo();}
+  });  $("board-mode").addEventListener("change",loadBoard);
 })();
